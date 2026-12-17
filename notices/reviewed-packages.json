@@ -58,6 +58,14 @@
       "evidence": "source-license-text",
       "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
     },
+    "@rolldown/binding-darwin-arm64@1.2.19": {
+      "package_integrity": "sha512-XoMA2pwCKGTQzUjPgtRwkedH4WmXhdIPKT6l6oOxd1PUbNodGI6DcBekgN7EC//+x3pfBYX/qL1gNmZAqivw5g==",
+      "declared_license": "MIT",
+      "file": "npm/@rolldown__binding-darwin-arm64-1.2.19.txt",
+      "sha256": "18ee9cf6ba5575ab6e0a63b1277ace5f0df56ea12e869a9eab89d175d0da6cb4",
+      "evidence": "source-license-text",
+      "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
+    },
     "@stitches/react@1.2.8": {
       "package_integrity": "sha512-9g9dWI4gsSVe8bNLlb+lMkBYsnIKCZTmvqvDG+Avnn69XfmHZKiaMrx7cgTaddq7aTPPmXiTsbFcUy0xgI4+wA==",
       "declared_license": "MIT",
