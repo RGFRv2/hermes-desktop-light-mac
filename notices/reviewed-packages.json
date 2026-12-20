@@ -26,6 +26,15 @@
       "evidence": "source-license-text",
       "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
     },
+    "@napi-rs/wasm-runtime@1.2.2": {
+      "bundled_in": "@tailwindcss/oxide-wasm32-wasi@4.3.5",
+      "package_integrity": "sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==",
+      "declared_license": "MIT",
+      "file": "npm/@napi-rs__wasm-runtime-1.2.2.txt",
+      "sha256": "dbc4f74d175e3521e64c8575b8fb50e2df3a73f3fb266013cd66522bf642b83c",
+      "evidence": "source-license-text",
+      "reason": "Bundled in the locked parent archive without a standalone license. Preserve the license text from the official source repository."
+    },
     "@nous-research/ui@0.19.1": {
       "package_integrity": "sha512-GIPNJQrOyFesjRZSjR/wqXdSJHzX5OW7a5ioTzI6CGeFG/l8gpajNZaY82R5n14wncQD+GyswY0rPrTxAamNcQ==",
       "declared_license": "MIT",
@@ -66,6 +75,14 @@
       "evidence": "source-license-text",
       "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
     },
+    "@rolldown/binding-darwin-arm64@1.3.4": {
+      "package_integrity": "sha512-RCgxTI4AJQxhVF//BI3ImQOsXTHrF4Eg+f99jBy8WoETA2kSEGFxpnrVmW0leQq/2aBR4R5AC6csmy3rc66e3Q==",
+      "declared_license": "MIT",
+      "file": "npm/@rolldown__binding-darwin-arm64-1.3.4.txt",
+      "sha256": "e18ae18ccff5ad408f963b3304ab390184fa3b4ceeb9abaaa28cadd29019eb30",
+      "evidence": "source-license-text",
+      "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
+    },
     "@stitches/react@1.2.8": {
       "package_integrity": "sha512-9g9dWI4gsSVe8bNLlb+lMkBYsnIKCZTmvqvDG+Avnn69XfmHZKiaMrx7cgTaddq7aTPPmXiTsbFcUy0xgI4+wA==",
       "declared_license": "MIT",
@@ -73,6 +90,23 @@
       "sha256": "1cc2ab33e0b3f0758f1cdc45aa5a20408f6dd848611ae33580b55a06309acfff",
       "evidence": "source-license-text",
       "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
+    },
+    "@tailwindcss/oxide-wasm32-wasi@4.3.5": {
+      "package_integrity": "sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==",
+      "declared_license": "MIT",
+      "file": "npm/@tailwindcss__oxide-wasm32-wasi-4.3.5.txt",
+      "sha256": "67b47e2b5967fa5bc42cc95acfddb52370f93270a4b61b7e975cb740fb66046d",
+      "evidence": "source-license-text",
+      "reason": "The npm archive omits the standalone license. Preserve the license text from the official source repository."
+    },
+    "@tybys/wasm-util@0.10.3": {
+      "bundled_in": "@tailwindcss/oxide-wasm32-wasi@4.3.5",
+      "package_integrity": "sha512-OJhFmlEfdzMr+avACdi40RPtnkW0B6hXyxL/8r+tnEHBWZji36CYRjEXrrvgBmaYsD3oEOBqwYFRKsYvzFe7Bw==",
+      "declared_license": "MIT",
+      "file": "npm/@tybys__wasm-util-0.10.3.txt",
+      "sha256": "6ad75d73c8ebf0cc22c719c7e17e2f9e90f185697925a9eab7786f7e887169b7",
+      "evidence": "source-license-text",
+      "reason": "Bundled in the locked parent archive without a standalone license. The 0.10.3 source has no LICENSE file; preserve the MIT license text the author later added to the official source repository."
     },
     "@xterm/addon-serialize@0.14.0": {
       "package_integrity": "sha512-uteyTU1EkrQa2Ux6P/uFl2fzmXI46jy5uoQMKEOM0fKTyiW7cSn0WrFenHm5vO5uEXX/GpwW/FgILvv3r0WbkA==",

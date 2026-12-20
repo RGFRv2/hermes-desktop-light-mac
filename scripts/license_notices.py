@@ -62,6 +62,27 @@ def locked_integrity(source, directory, package):
     raise ValueError('Upstream dependency lockfile is missing (npm or pnpm required)')
 
 
+def bundling_integrity(source, directory, package, bundled_in):
+    """Return the locked archive integrity of the package that ships this one.
+
+    Bundled dependencies have no lockfile entry of their own: they are extracted
+    from the parent's registry archive. Bind them to that exact archive, and only
+    when the parent declares the package as bundled at the expected location.
+    """
+    store = directory
+    for _ in package['name'].split('/'):
+        store = store.parent
+    parent = store.parent
+    if store.name != 'node_modules' or not (parent / 'package.json').is_file():
+        return None
+    metadata = json.loads((parent / 'package.json').read_text())
+    bundled = metadata.get('bundledDependencies', metadata.get('bundleDependencies', []))
+    if (not isinstance(bundled, list) or package['name'] not in bundled
+            or metadata.get('name', '') + '@' + metadata.get('version', '') != bundled_in):
+        return None
+    return locked_integrity(source, parent, metadata)
+
+
 def reviewed_notice(source, directory, package, declared, target):
     policy = Path(__file__).resolve().parents[1] / 'notices'
     records = json.loads((policy / 'reviewed-packages.json').read_text())['packages']
@@ -70,7 +91,11 @@ def reviewed_notice(source, directory, package, declared, target):
     if not record:
         return None
     notice = (policy / record['file']).resolve()
-    if (locked_integrity(source, directory, package) != record['package_integrity']
+    if 'bundled_in' in record:
+        integrity = bundling_integrity(source, directory, package, record['bundled_in'])
+    else:
+        integrity = locked_integrity(source, directory, package)
+    if (integrity != record['package_integrity']
             or declared != record['declared_license'] or not notice.is_relative_to(policy)
             or not notice.is_file() or digest(notice) != record['sha256']):
         raise ValueError('Reviewed notice no longer matches the locked package: ' + spec)
