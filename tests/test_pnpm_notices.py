@@ -1,4 +1,5 @@
 import json
+import shutil
 import sys
 import tempfile
 import unittest
@@ -57,6 +58,72 @@ class PnpmNoticeTests(unittest.TestCase):
                     lock = lock[:lock.index('packages:')] + 'packages:\n\nsnapshots:\n'
                 (source / 'pnpm-lock.yaml').write_text(lock)
                 with self.assertRaisesRegex(ValueError, 'no longer matches'):
+                    stage_notices(source, resources)
+
+    def make_bundled_source(self, root):
+        """Mirror a pnpm parent archive that ships unlicensed bundledDependencies."""
+        source, resources = test_public_distribution.PublicDistributionTests().make_source(root)
+        policy = json.loads((Path(__file__).resolve().parents[1] / 'notices/reviewed-packages.json').read_text())
+        records = policy['packages']
+        parent_spec = records['@napi-rs/wasm-runtime@1.2.2']['bundled_in']
+        parent_name, parent_version = parent_spec.rsplit('@', 1)
+        shutil.rmtree(source / 'node_modules/@example')
+        (source / 'node_modules/linked-package').unlink()
+        parent = (source / 'node_modules/.pnpm' / (parent_name.replace('/', '+') + '@' + parent_version)
+                  / 'node_modules' / parent_name)
+        bundled = ['@napi-rs/wasm-runtime', '@tybys/wasm-util']
+        parent.mkdir(parents=True)
+        (parent / 'package.json').write_text(json.dumps({
+            'name': parent_name, 'version': parent_version, 'license': 'MIT',
+            'dependencies': {name: '*' for name in bundled}, 'bundledDependencies': bundled}))
+        for spec in ('@napi-rs/wasm-runtime@1.2.2', '@tybys/wasm-util@0.10.3'):
+            name, version = spec.rsplit('@', 1)
+            (parent / 'node_modules' / name).mkdir(parents=True)
+            (parent / 'node_modules' / name / 'package.json').write_text(json.dumps({
+                'name': name, 'version': version, 'license': 'MIT'}))
+        desktop = source / 'apps/desktop'
+        (desktop / 'package.json').write_text(json.dumps({
+            'name': 'hermes', 'version': '0.0.0', 'dependencies': {parent_name: parent_version}}))
+        link = desktop / 'node_modules' / parent_name
+        link.parent.mkdir(parents=True)
+        link.symlink_to(parent, target_is_directory=True)
+        lock = ("lockfileVersion: '9.0'\n\npackages:\n\n"
+                f"  '{parent_spec}':\n"
+                '    resolution: {integrity: ' + records[parent_spec]['package_integrity'] + '}\n\n'
+                'snapshots:\n')
+        (source / 'pnpm-lock.yaml').write_text(lock)
+        return source, resources, parent, lock
+
+    def test_bundled_dependencies_reuse_reviewed_notice_bound_to_parent_archive(self):
+        with tempfile.TemporaryDirectory() as root:
+            source, resources, parent, _ = self.make_bundled_source(Path(root))
+            stage_notices(source, resources)
+            inventory = json.loads((resources / 'licenses/npm-inventory.json').read_text())
+            covered = {p['name'] + '@' + p['version']: p for p in inventory['packages']}
+            for spec in ('@tailwindcss/oxide-wasm32-wasi@4.3.5', '@napi-rs/wasm-runtime@1.2.2',
+                         '@tybys/wasm-util@0.10.3'):
+                self.assertEqual(covered[spec]['evidence'], 'source-license-text')
+            self.assertEqual(inventory['publisher_declaration_only'], [])
+
+    def test_bundled_notice_rejects_changed_parent_or_unbundled_copy(self):
+        for change in ('integrity', 'not-bundled', 'hoisted'):
+            with self.subTest(change=change), tempfile.TemporaryDirectory() as root:
+                source, resources, parent, lock = self.make_bundled_source(Path(root))
+                if change == 'integrity':
+                    (source / 'pnpm-lock.yaml').write_text(
+                        lock.replace('resolution: {integrity: sha512-', 'resolution: {integrity: sha512-changed'))
+                    expected = 'no longer matches'
+                elif change == 'not-bundled':
+                    metadata = json.loads((parent / 'package.json').read_text())
+                    metadata['bundledDependencies'] = ['@tybys/wasm-util']
+                    (parent / 'package.json').write_text(json.dumps(metadata))
+                    expected = 'no longer matches.*@napi-rs/wasm-runtime@1.2.2'
+                else:
+                    hoisted = source / 'node_modules/@napi-rs/wasm-runtime'
+                    hoisted.parent.mkdir(parents=True)
+                    (parent / 'node_modules/@napi-rs/wasm-runtime').rename(hoisted)
+                    expected = 'no longer matches.*@napi-rs/wasm-runtime@1.2.2'
+                with self.assertRaisesRegex(ValueError, expected):
                     stage_notices(source, resources)
 
     def test_unsupported_or_ambiguous_pnpm_evidence_is_rejected(self):
