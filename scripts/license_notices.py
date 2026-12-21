@@ -3,6 +3,8 @@ import json
 import os
 import re
 import shutil
+import sys
+import tempfile
 import zipfile
 from pathlib import Path
 from common import digest
@@ -62,13 +64,17 @@ def locked_integrity(source, directory, package):
     raise ValueError('Upstream dependency lockfile is missing (npm or pnpm required)')
 
 
-def bundling_integrity(source, directory, package, bundled_in):
-    """Return the locked archive integrity of the package that ships this one.
+class NoticeReviewRequired(ValueError):
+    """Runtime packages lack notice coverage; `packages` lists them for review."""
 
-    Bundled dependencies have no lockfile entry of their own: they are extracted
-    from the parent's registry archive. Bind them to that exact archive, and only
-    when the parent declares the package as bundled at the expected location.
-    """
+    def __init__(self, packages):
+        self.packages = packages
+        super().__init__('Runtime dependency notices require review: '
+                         + ', '.join(sorted(p['name'] + '@' + p['version'] for p in packages)))
+
+
+def bundling_parent(directory, package):
+    """Return (directory, metadata) of the package whose archive bundles this one."""
     store = directory
     for _ in package['name'].split('/'):
         store = store.parent
@@ -77,10 +83,22 @@ def bundling_integrity(source, directory, package, bundled_in):
         return None
     metadata = json.loads((parent / 'package.json').read_text())
     bundled = metadata.get('bundledDependencies', metadata.get('bundleDependencies', []))
-    if (not isinstance(bundled, list) or package['name'] not in bundled
-            or metadata.get('name', '') + '@' + metadata.get('version', '') != bundled_in):
+    if not isinstance(bundled, list) or package['name'] not in bundled:
         return None
-    return locked_integrity(source, parent, metadata)
+    return parent, metadata
+
+
+def bundling_integrity(source, directory, package, bundled_in):
+    """Return the locked archive integrity of the package that ships this one.
+
+    Bundled dependencies have no lockfile entry of their own: they are extracted
+    from the parent's registry archive. Bind them to that exact archive, and only
+    when the parent declares the package as bundled at the expected location.
+    """
+    found = bundling_parent(directory, package)
+    if not found or found[1].get('name', '') + '@' + found[1].get('version', '') != bundled_in:
+        return None
+    return locked_integrity(source, *found)
 
 
 def reviewed_notice(source, directory, package, declared, target):
@@ -131,7 +149,7 @@ def stage_notices(source, resources):
             name = expected if expected in candidates else sorted(candidates)[0]
             (target / 'electron' / destination).write_bytes(archive.read(name))
 
-    packages, notices = [], []
+    packages, notices, missing = [], [], []
     for directory in runtime_packages(source):
         package = json.loads((directory / 'package.json').read_text())
         relative = directory.relative_to(source).as_posix()
@@ -172,10 +190,13 @@ def stage_notices(source, resources):
                          'declared_license': declared, 'notice_files': sorted(collected),
                          'evidence': evidence})
         notices.extend(collected)
-    missing = [p['name'] + '@' + p['version'] for p in packages
-               if not p['notice_files'] or p['declared_license'] in ('not declared', None, '')]
+        if not collected or declared in ('not declared', None, ''):
+            parent = bundling_parent(directory, package)
+            missing.append({'name': package['name'], 'version': package['version'], 'path': relative,
+                            'declared_license': declared, 'bundled_in': parent and
+                            parent[1].get('name', '') + '@' + parent[1].get('version', '')})
     if missing:
-        raise ValueError('Runtime dependency notices require review: ' + ', '.join(sorted(missing)))
+        raise NoticeReviewRequired(sorted(missing, key=lambda item: item['path']))
     limited = [p['name'] + '@' + p['version'] for p in packages if p['evidence'] == 'publisher-declaration-only']
     if limited:
         print('NOTICE REVIEW LIMITATION (version-bound publisher declarations): ' + ', '.join(sorted(limited)))
@@ -225,6 +246,22 @@ def runtime_packages(source):
             pending.append(found)
 
 
+def review_report(source, output):
+    """Stage notices in a scratch directory and record any packages needing review.
+
+    Used after a failed native build so a separate job can draft the evidence.
+    Returns True when a report was written.
+    """
+    with tempfile.TemporaryDirectory() as scratch:
+        try:
+            stage_notices(source, scratch)
+        except NoticeReviewRequired as required:
+            Path(output).write_text(json.dumps({'schema': 1, 'packages': required.packages},
+                                               indent=2, ensure_ascii=False) + '\n')
+            return True
+    return False
+
+
 def verify_notices(resources):
     root = Path(resources) / 'licenses'
     for relative in ['HERMES-LICENSE.txt', 'electron/LICENSE.txt',
@@ -242,3 +279,15 @@ def verify_notices(resources):
         path = root / 'npm' / relative
         if not path.resolve().is_relative_to((root / 'npm').resolve()) or not path.is_file() or path.is_symlink() or path.stat().st_size == 0:
             raise ValueError('Invalid npm notice path')
+
+
+if __name__ == '__main__':
+    import argparse
+    from common import github_output
+    parser = argparse.ArgumentParser(description='Report runtime packages that need notice review.')
+    parser.add_argument('--source', required=True)
+    parser.add_argument('--report', required=True)
+    args = parser.parse_args()
+    written = review_report(args.source, args.report)
+    github_output(notice_review=str(written).lower())
+    print('Notice review report written.' if written else 'No notice review needed.', file=sys.stderr)

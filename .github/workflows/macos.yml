@@ -78,6 +78,8 @@ jobs:
     if: needs.resolve.outputs.build == 'true'
     runs-on: xcode-27
     timeout-minutes: 90
+    outputs:
+      notice_review: ${{ steps.notice_review.outputs.notice_review }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
         with:
@@ -100,6 +102,7 @@ jobs:
       - name: Compile Light application
         run: python scripts/build_macos.py --manifest release-request.json --source upstream 2>&1 | tee build.log
       - name: Validate and collect installers
+        id: package
         run: python scripts/package_macos.py --manifest release-request.json --source upstream --output dist
       - name: Upload verified installers
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node 24)
@@ -109,6 +112,19 @@ jobs:
           if-no-files-found: error
           retention-days: 7
           compression-level: 0
+      - name: Report packages awaiting notice review
+        id: notice_review
+        if: failure() && steps.package.outcome == 'failure'
+        continue-on-error: true
+        run: python scripts/license_notices.py --source upstream --report notice-review.json
+      - name: Keep notice review report
+        if: failure() && steps.notice_review.outputs.notice_review == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node 24)
+        with:
+          name: notice-review
+          path: notice-review.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Keep build diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (Node 24)
@@ -143,3 +159,59 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python scripts/publish.py --directory dist
+
+  draft-notices:
+    name: Draft notice review
+    needs: [resolve, build]
+    # Only after a main build stopped for notice review. Never for pull requests:
+    # the job writes a branch and an issue, and a person still reviews and merges.
+    if: >-
+      !cancelled() && needs.build.result == 'failure' && needs.build.outputs.notice_review == 'true'
+      && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (Node 24)
+        with:
+          # Needed to push the draft branch. No package code runs in this job.
+          persist-credentials: true
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 (Node 24)
+        with:
+          python-version: '3.12'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (Node 24)
+        with:
+          name: release-request
+          path: review-input
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2 (Node 24)
+        with:
+          name: notice-review
+          path: review-input
+      - name: Draft notices from verified evidence
+        id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >-
+          python scripts/draft_notices.py draft --manifest review-input/release-request.json
+          --review review-input/notice-review.json --result review-input/notice-draft.json
+      - name: Check drafted policy
+        if: steps.draft.outputs.drafted == 'true'
+        run: python -m unittest discover -s tests
+      - name: Push draft branch
+        if: steps.draft.outputs.drafted == 'true'
+        env:
+          BRANCH: ${{ steps.draft.outputs.branch }}
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$BRANCH"
+          git add notices
+          git commit -m "Draft reviewed notices for $BRANCH" -m 'Drafted automatically from verified evidence. Requires human review.'
+          git push origin "$BRANCH"
+      - name: Open review issue
+        if: steps.draft.outputs.review == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/draft_notices.py issue --result review-input/notice-draft.json

@@ -19,3 +19,11 @@ Hermes and Nous Research names identify the upstream software. No affiliation, e
 ## Version-bound notice supplements
 
 Some published packages omit a standalone license. `notices/reviewed-packages.json` binds supplemental evidence to the exact package version, lockfile integrity and notice SHA-256. Source-license text is retained where found. Twelve current exceptions retain only the publisher's license declaration and available README; these do **not** establish complete license compliance. Their names are recorded in the app's npm inventory and `validation.json`. A dependency shipped inside another package archive (`bundledDependencies`) has no lockfile entry of its own: its supplement is bound to the parent archive integrity and is accepted only at the parent-declared bundled location. A new package version without notice coverage fails until reviewed. No blanket exception applies to future releases.
+
+When a build on `main` stops for this reason, the workflow drafts the review evidence:
+- It verifies each registry archive against the upstream lockfile.
+- It fetches the license text at the package's source commit (published `gitHead` or release tag) and checks that it matches the declared license.
+- It pushes the candidate notices to an `automation/notices-<tag>-<key>` branch.
+- It opens an issue with the evidence and a link to open the pull request.
+
+Packages it cannot resolve safely are listed in the issue for manual review. Nothing is merged or accepted without a person reviewing the pull request.
