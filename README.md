@@ -33,7 +33,7 @@ Since Hermes v1.1.0, Light keeps its own settings folder, `~/Library/Application
 
 Stable builds keep the same application identity. Earlier commit builds can use a separate settings folder; reconnect to the Gateway if switching from one of those builds. Back up settings before migrating profiles.
 
-The ZIP is an alternative archive of the same application. Each release also provides `SHA256SUMS`, `build-manifest.json`, `validation.json` and release notes. Download the checksums alongside the installer and compare its matching entry with:
+Each release also provides `SHA256SUMS`, `build-manifest.json`, `validation.json` and release notes. Download the checksums alongside the installer and compare its matching entry with:
 
 ```sh
 shasum -a 256 HermesLight-X.Y.Z-mac-arm64.dmg
@@ -51,8 +51,8 @@ Only approve a build you trust. This project does not require disabling Gatekeep
 - **Run workflow** on **main** accepts an optional upstream tag, such as `v0.23.0`.
 - Native compilation is skipped when a complete release for the current packaging revision exists.
 - The workflow verifies the exact upstream tag, commit and build-claim object where required, then builds the `light` variant from an unmodified checkout.
-- Production dependency notice coverage and stable application identity are checked. Required notices are staged before nested code and bundles are signed inside-out. DMG and ZIP are created from the signed app.
-- Publication requires integrity, ARM64 architecture, provenance, Light metadata, valid signatures inside both archives, required notices and native process startup with an isolated profile.
+- Production dependency notice coverage and stable application identity are checked. Required notices are staged before nested code and bundles are signed inside-out. The DMG is created from the signed app.
+- Publication requires integrity, ARM64 architecture, provenance, Light metadata, a valid signature inside the DMG, required notices and native process startup with an isolated profile.
 - PRs run automation tests without publishing; native validation runs when scripts, tests or workflows change. Interrupted publication leaves a retryable draft.
 
 Tags such as **`vX.Y.Z-macos.N`** identify the Hermes version **X.Y.Z** and the Mac packaging revision **N**.
