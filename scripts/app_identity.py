@@ -6,7 +6,10 @@ from pathlib import Path
 APP_NAME = 'Hermes Light.app'
 BUNDLE_ID = 'com.nousresearch.hermes-light'
 PACKAGE_NAME = 'HermesLight'
-PROFILE_NAME = 'Hermes'
+PRODUCT_NAME = 'Hermes Light'
+# Folder under Application Support. Since upstream v1.1.0, Light no longer shares
+# full Desktop's `Hermes` folder; check_profile.mjs exercises the runtime choice.
+PROFILE_NAME = 'HermesLight'
 
 
 def asar_json(archive, name):
@@ -30,7 +33,7 @@ def validate_identity(app_name, plist, package):
     expected = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'Hermes Light'}
     if app_name != APP_NAME or any(plist.get(k) != v for k, v in expected.items()):
         raise ValueError('Application identity changed; review an explicit profile migration first')
-    if (package.get('name') != PACKAGE_NAME or package.get('productName') != PROFILE_NAME
+    if (package.get('name') != PACKAGE_NAME or package.get('productName') != PRODUCT_NAME
             or package.get('desktopName') != BUNDLE_ID):
         raise ValueError('Electron profile identity changed; review an explicit migration first')
 

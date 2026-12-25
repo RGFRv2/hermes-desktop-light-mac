@@ -29,6 +29,8 @@ Les sources et l’environnement propres à chaque release figurent dans son `bu
 
 Pour mettre à jour, quitter Hermes Light avant de remplacer l’application. Aucune compilation locale n’est nécessaire. L’application n’utilise pas ce dépôt comme flux de mise à jour intégré ; la Gateway distante conserve sa propre procédure de mise à jour.
 
+Depuis Hermes v1.1.0, Light a son propre dossier de réglages, `~/Library/Application Support/HermesLight`, au lieu de partager `Hermes` avec l’application Desktop complète. Les Gateways enregistrées restent dans le dossier Hermes commun (`~/.hermes` par défaut). En venant de la v1.0.8 ou d’une version antérieure, les préférences de fenêtre, de zoom et de thème repartent de zéro, et il peut être nécessaire de resélectionner la Gateway ou de se reconnecter. L’ancien dossier n’est pas supprimé.
+
 Les versions stables conservent leur identité d’application. D’anciens builds de commit peuvent utiliser un autre dossier de réglages ; reconfigurer la connexion si nécessaire. Sauvegarder les réglages avant toute migration de profil.
 
 Le ZIP contient la même application. Chaque release fournit aussi `SHA256SUMS`, `build-manifest.json`, `validation.json` et les notes de version. Télécharger les sommes de contrôle à côté de l’installateur et comparer l’entrée correspondante au résultat de :
