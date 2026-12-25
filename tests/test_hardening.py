@@ -103,11 +103,12 @@ class HardeningTests(unittest.TestCase):
 
     def test_changed_application_or_profile_identity_is_rejected(self):
         plist = {'CFBundleIdentifier': BUNDLE_ID, 'CFBundleExecutable': 'Hermes Light'}
-        package = {'name': 'HermesLight', 'productName': 'Hermes', 'desktopName': BUNDLE_ID}
+        package = {'name': 'HermesLight', 'productName': 'Hermes Light', 'desktopName': BUNDLE_ID}
         validate_identity('Hermes Light.app', plist, package)
         for name, info, meta in [('Other.app', plist, package),
                  ('Hermes Light.app', {**plist, 'CFBundleIdentifier': 'other'}, package),
-                 ('Hermes Light.app', plist, {**package, 'productName': 'HermesLight'}),
+                 ('Hermes Light.app', plist, {**package, 'productName': 'Hermes'}),
+                 ('Hermes Light.app', plist, {**package, 'productName': 'Hermes Light Canary'}),
                  ('Hermes Light.app', plist, {**package, 'name': 'HermesLightCommit1234567'})]:
             with self.assertRaises(ValueError):
                 validate_identity(name, info, meta)

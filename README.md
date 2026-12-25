@@ -29,6 +29,8 @@ Check each release's `build-manifest.json` for its actual source and environment
 
 For updates, quit Hermes Light before replacing the app. No local compilation is required. The app does not currently use this repository as an automatic update feed; the remote Gateway has its own update procedure.
 
+Since Hermes v1.1.0, Light keeps its own settings folder, `~/Library/Application Support/HermesLight`, instead of sharing `Hermes` with the full Desktop app. Saved Gateways stay in the shared Hermes home (`~/.hermes` by default). When updating from v1.0.8 or earlier, window, zoom and theme preferences start fresh, and you may need to select your Gateway or sign in again. The old folder is not deleted.
+
 Stable builds keep the same application identity. Earlier commit builds can use a separate settings folder; reconnect to the Gateway if switching from one of those builds. Back up settings before migrating profiles.
 
 The ZIP is an alternative archive of the same application. Each release also provides `SHA256SUMS`, `build-manifest.json`, `validation.json` and release notes. Download the checksums alongside the installer and compare its matching entry with:

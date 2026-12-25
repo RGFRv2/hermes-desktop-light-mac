@@ -182,7 +182,7 @@ class AutomationTests(unittest.TestCase):
             'archives_signature_verified': True, 'native_process_smoke_test': True, 'license_notices_included': True,
             'light_stamp_and_no_agent_payload': True, 'dmg_integrity': True, 'zip_integrity': True,
             'stable_application_identity': {'bundle_id': 'com.nousresearch.hermes-light',
-                'package_name': 'HermesLight', 'profile_name': 'Hermes'}})
+                'package_name': 'HermesLight', 'profile_name': 'HermesLight'}})
         for name in ('HermesLight-0.23.0-mac-arm64.dmg', 'HermesLight-0.23.0-mac-arm64.zip', 'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'):
             (directory / name).write_text('fixture')
         self.rehash(directory)
