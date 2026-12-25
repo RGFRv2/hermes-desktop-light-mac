@@ -12,8 +12,8 @@ def verify_downloads(directory):
     directory = Path(directory)
     manifest = validate_manifest(read_json(directory / 'build-manifest.json'))
     version = manifest['tag'][1:]
-    required = {f'HermesLight-{version}-mac-arm64.{suffix}' for suffix in ('dmg', 'zip')}
-    required |= {'build-manifest.json', 'validation.json', 'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'}
+    required = {f'HermesLight-{version}-mac-arm64.dmg', 'build-manifest.json', 'validation.json',
+                'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'}
     checksums = {}
     for line in (directory / 'SHA256SUMS').read_text().splitlines():
         match = re.fullmatch(r'([a-f0-9]{64})  ([^/\\]+)', line)
@@ -38,7 +38,7 @@ def verify_downloads(directory):
             or validation.get('stable_application_identity') != {
                 'bundle_id': BUNDLE_ID, 'package_name': PACKAGE_NAME, 'profile_name': PROFILE_NAME}
             or not all(validation.get(key) is True for key in
-                       ('light_stamp_and_no_agent_payload', 'dmg_integrity', 'zip_integrity'))):
+                       ('light_stamp_and_no_agent_payload', 'dmg_integrity'))):
         raise ValueError('Package validation did not pass')
     return manifest
 

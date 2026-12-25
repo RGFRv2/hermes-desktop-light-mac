@@ -1,47 +1,41 @@
-"""Archive the fully signed app, then verify signatures in both final archives."""
+"""Create the installer from the fully signed app and inspect its final contents."""
 import os
 import plistlib
 import signal
 import subprocess
 import tempfile
+from contextlib import contextmanager
 from pathlib import Path
-from license_notices import verify_notices
 
 
 def verify_signature(app):
     subprocess.run(['codesign', '--verify', '--deep', '--strict', '--verbose=2', str(app)], check=True)
 
 
-def archive_app(app, directory, version):
+def create_dmg(app, directory, version):
     app, directory = Path(app).resolve(), Path(directory).resolve()
     verify_signature(app)
-    zip_path = directory / f'HermesLight-{version}-mac-arm64.zip'
     dmg_path = directory / f'HermesLight-{version}-mac-arm64.dmg'
-    for path in (zip_path, dmg_path):
-        path.unlink(missing_ok=True)
-    subprocess.run(['ditto', '-c', '-k', '--sequesterRsrc', '--keepParent', str(app), str(zip_path)], check=True)
+    dmg_path.unlink(missing_ok=True)
     with tempfile.TemporaryDirectory(prefix='hermes-dmg-') as temporary:
         stage = Path(temporary)
         subprocess.run(['ditto', str(app), str(stage / app.name)], check=True)
         (stage / 'Applications').symlink_to('/Applications')
         subprocess.run(['hdiutil', 'create', '-volname', 'Hermes Light', '-srcfolder', str(stage),
                         '-format', 'UDZO', '-ov', str(dmg_path)], check=True)
-    return dmg_path, zip_path
+    return dmg_path
 
 
-def verify_archive_signatures(dmg_path, zip_path, app_name):
-    with tempfile.TemporaryDirectory(prefix='hermes-zip-check-') as temporary:
-        subprocess.run(['ditto', '-x', '-k', str(zip_path), temporary], check=True)
-        verify_signature(Path(temporary) / app_name)
-        verify_notices(Path(temporary) / app_name / 'Contents/Resources')
+@contextmanager
+def mounted_app(dmg_path, app_name):
+    """Give access to the app inside the read-only installer, then detach it."""
     mounted = plistlib.loads(subprocess.check_output(
         ['hdiutil', 'attach', '-readonly', '-nobrowse', '-plist', str(dmg_path)]))
     mount_points = [Path(entity['mount-point']) for entity in mounted['system-entities'] if 'mount-point' in entity]
     try:
         if len(mount_points) != 1:
             raise ValueError('Expected one mounted installer volume')
-        verify_signature(mount_points[0] / app_name)
-        verify_notices(mount_points[0] / app_name / 'Contents/Resources')
+        yield mount_points[0] / app_name
     finally:
         for mount in mount_points:
             subprocess.run(['hdiutil', 'detach', str(mount)], check=True)

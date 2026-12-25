@@ -33,7 +33,7 @@ Depuis Hermes v1.1.0, Light a son propre dossier de réglages, `~/Library/Applic
 
 Les versions stables conservent leur identité d’application. D’anciens builds de commit peuvent utiliser un autre dossier de réglages ; reconfigurer la connexion si nécessaire. Sauvegarder les réglages avant toute migration de profil.
 
-Le ZIP contient la même application. Chaque release fournit aussi `SHA256SUMS`, `build-manifest.json`, `validation.json` et les notes de version. Télécharger les sommes de contrôle à côté de l’installateur et comparer l’entrée correspondante au résultat de :
+Chaque release fournit aussi `SHA256SUMS`, `build-manifest.json`, `validation.json` et les notes de version. Télécharger les sommes de contrôle à côté de l’installateur et comparer l’entrée correspondante au résultat de :
 
 ```sh
 shasum -a 256 HermesLight-X.Y.Z-mac-arm64.dmg
@@ -51,8 +51,8 @@ N’autoriser qu’un build auquel vous faites confiance. Ce projet ne demande p
 - **Run workflow** sur **main** accepte un tag upstream facultatif, par exemple `v0.23.0`.
 - Pas de compilation native si une release complète de la révision de packaging courante existe déjà.
 - Vérification du tag, du commit et, lorsque nécessaire, de la référence officielle de tentative de build, puis compilation de `light` depuis les sources inchangées.
-- Vérification de la couverture des notices des dépendances de production et de l’identité stable de l’application. Ajout des notices avant signature du code et des bundles de l’intérieur vers l’extérieur. DMG et ZIP sont créés depuis l’application signée.
-- Publication conditionnée à l’intégrité, l’architecture ARM64, la provenance, les métadonnées Light, les signatures dans les deux archives, les notices requises et un démarrage natif avec profil isolé.
+- Vérification de la couverture des notices des dépendances de production et de l’identité stable de l’application. Ajout des notices avant signature du code et des bundles de l’intérieur vers l’extérieur. Le DMG est créé depuis l’application signée.
+- Publication conditionnée à l’intégrité, l’architecture ARM64, la provenance, les métadonnées Light, la signature dans le DMG, les notices requises et un démarrage natif avec profil isolé.
 - Les PR exécutent les tests d’automatisation sans publier ; la validation native est lancée si les scripts, tests ou workflows changent. Une publication interrompue laisse un brouillon relançable.
 
 Les tags comme **`vX.Y.Z-macos.N`** indiquent la version de Hermes **X.Y.Z** et la révision du paquet Mac **N**.

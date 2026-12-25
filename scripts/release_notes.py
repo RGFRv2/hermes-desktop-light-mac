@@ -24,7 +24,7 @@ Updates are installed manually; no automatic application update feed is configur
 Updating from v1.0.8 or earlier: Light now uses its own `HermesLight` settings folder. Saved Gateways
 stay in the shared Hermes home; window and theme preferences start fresh, and you may need to select
 your Gateway or sign in again.
-The ZIP is an alternative archive of the same application. Check downloads against `SHA256SUMS`.
+Check the download against `SHA256SUMS`.
 
 '''
     french = f'''# Hermes Desktop Light {tag} — Mac Apple Silicon (packaging {revision})
@@ -45,7 +45,7 @@ Les mises à jour sont manuelles ; aucun flux de mise à jour intégré n’est 
 Depuis la v1.0.8 ou une version antérieure : Light utilise désormais son propre dossier `HermesLight`.
 Les Gateways enregistrées restent dans le dossier Hermes commun ; les préférences de fenêtre et de thème
 repartent de zéro, et il peut être nécessaire de resélectionner la Gateway ou de se reconnecter.
-Le ZIP est une archive alternative de la même application. Vérifier les fichiers avec `SHA256SUMS`.
+Vérifier le téléchargement avec `SHA256SUMS`.
 
 '''
     return english, french

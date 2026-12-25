@@ -1,17 +1,17 @@
 import json
+import plistlib
 import sys
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 from common import UPSTREAM, digest, distribution_tag, distribution_version, find_release, stable_version, validate_manifest, write_json
-from package_macos import check_zip, validate_stamp
+from package_macos import check_light_app, validate_stamp
 from publish import verify_downloads
 from resolve import resolve
-from repack_macos import verify_signature
+from repack_macos import mounted_app, verify_signature
 from sign_macos import signing_plan
 from build_macos import build
 from ci_scope import requires_native
@@ -58,7 +58,7 @@ class AutomationTests(unittest.TestCase):
             self.assertNotIn('APPLE_API_KEY', invoke.call_args.kwargs['env'])
             self.assertEqual(invoke.call_args.kwargs['env']['CSC_IDENTITY_AUTO_DISCOVERY'], 'false')
 
-    def fake_api(self, published=False, complete=True, prerelease=False, wrong_commit=False):
+    def fake_api(self, published=False, complete=True, prerelease=False, wrong_commit=False, extra=()):
         self.calls = []
 
         def get(path, missing_ok=False):
@@ -68,7 +68,7 @@ class AutomationTests(unittest.TestCase):
             if path.startswith('/repos/example/builds/releases/tags/'):
                 if not published:
                     return None
-                names = ['HermesLight-0.23.0-mac-arm64.dmg', 'HermesLight-0.23.0-mac-arm64.zip',
+                names = ['HermesLight-0.23.0-mac-arm64.dmg', *extra,
                          'SHA256SUMS', 'build-manifest.json', 'validation.json',
                          'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md']
                 return {'draft': False, 'assets': [{'name': n} for n in names if complete or n != 'SHA256SUMS']}
@@ -125,6 +125,11 @@ class AutomationTests(unittest.TestCase):
         self.assertIsNone(value)
         self.assertFalse(any('/git/' in path for path in self.calls))
 
+    def test_earlier_release_with_a_zip_is_still_complete(self):
+        value, _ = resolve('', 'example/builds', self.fake_api(
+            published=True, extra=('HermesLight-0.23.0-mac-arm64.zip',)))
+        self.assertIsNone(value)
+
     def test_pull_request_rebuilds_already_published_version_for_validation(self):
         value, _ = resolve('', 'example/builds', self.fake_api(published=True), validation_only=True)
         self.assertEqual(value['release_tag'], 'v0.23.0-macos.3')
@@ -163,16 +168,30 @@ class AutomationTests(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(ValueError):
                 validate_stamp({**stamp(), **change}, manifest())
 
-    def test_zip_contains_the_right_light_stamp_and_no_payload(self):
+    def test_app_contains_the_right_light_stamp_and_no_payload(self):
         with tempfile.TemporaryDirectory() as root:
-            path = Path(root) / 'app.zip'
-            with zipfile.ZipFile(path, 'w') as archive:
-                archive.writestr('Hermes Light.app/Contents/Resources/install-stamp.json', json.dumps(stamp()))
-            check_zip(path, 'Hermes Light.app', manifest())
-            with zipfile.ZipFile(path, 'a') as archive:
-                archive.writestr('Hermes Light.app/Contents/Resources/agent-payload/python', 'runtime')
+            app = Path(root) / 'Hermes Light.app'
+            resources = app / 'Contents/Resources'
+            resources.mkdir(parents=True)
+            write_json(resources / 'install-stamp.json', {**stamp(), 'payload': 'bundled'})
+            with self.assertRaisesRegex(ValueError, 'Light release'):
+                check_light_app(app, manifest())
+            write_json(resources / 'install-stamp.json', stamp())
+            check_light_app(app, manifest())
+            (resources / 'agent-payload').mkdir()
             with self.assertRaisesRegex(ValueError, 'agent payload'):
-                check_zip(path, 'Hermes Light.app', manifest())
+                check_light_app(app, manifest())
+
+    def test_installer_is_detached_even_when_its_contents_are_rejected(self):
+        mounted = plistlib.dumps({'system-entities': [{'dev-entry': '/dev/disk9'},
+                                                      {'mount-point': '/Volumes/Hermes Light'}]})
+        with patch('repack_macos.subprocess.check_output', return_value=mounted), \
+                patch('repack_macos.subprocess.run') as invoke:
+            with self.assertRaisesRegex(ValueError, 'rejected'):
+                with mounted_app('app.dmg', 'Hermes Light.app') as app:
+                    self.assertEqual(app, Path('/Volumes/Hermes Light/Hermes Light.app'))
+                    raise ValueError('rejected')
+        invoke.assert_called_once_with(['hdiutil', 'detach', '/Volumes/Hermes Light'], check=True)
 
     def make_release(self, directory):
         write_json(directory / 'build-manifest.json', manifest())
@@ -180,10 +199,10 @@ class AutomationTests(unittest.TestCase):
             'architecture': 'arm64', 'version': '0.23.0',
             'codesign_exit_code': 0, 'signature_type': 'ad-hoc',
             'archives_signature_verified': True, 'native_process_smoke_test': True, 'license_notices_included': True,
-            'light_stamp_and_no_agent_payload': True, 'dmg_integrity': True, 'zip_integrity': True,
+            'light_stamp_and_no_agent_payload': True, 'dmg_integrity': True,
             'stable_application_identity': {'bundle_id': 'com.nousresearch.hermes-light',
                 'package_name': 'HermesLight', 'profile_name': 'HermesLight'}})
-        for name in ('HermesLight-0.23.0-mac-arm64.dmg', 'HermesLight-0.23.0-mac-arm64.zip', 'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'):
+        for name in ('HermesLight-0.23.0-mac-arm64.dmg', 'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'):
             (directory / name).write_text('fixture')
         self.rehash(directory)
 
@@ -209,7 +228,7 @@ class AutomationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             directory = Path(root)
             self.make_release(directory)
-            (directory / 'HermesLight-0.23.0-mac-arm64.zip').unlink()
+            (directory / 'HermesLight-0.23.0-mac-arm64.dmg').unlink()
             self.rehash(directory)
             with self.assertRaisesRegex(ValueError, 'Incomplete'):
                 verify_downloads(directory)

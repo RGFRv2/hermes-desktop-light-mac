@@ -1,16 +1,14 @@
 """Validate final Mac packages and produce the downloadable release set."""
 import argparse
-import json
 import os
 import plistlib
 import shutil
 import subprocess
-import zipfile
 from pathlib import Path
 from common import digest, read_json, run, summary, validate_manifest, write_json
 from sign_macos import sign_app
-from repack_macos import archive_app, smoke_launch, verify_archive_signatures, verify_signature
-from license_notices import stage_notices
+from repack_macos import create_dmg, mounted_app, smoke_launch, verify_signature
+from license_notices import stage_notices, verify_notices
 from release_notes import render_notes
 from app_identity import verify_identity
 
@@ -23,15 +21,11 @@ def validate_stamp(stamp, manifest):
         raise ValueError('Light package unexpectedly declares a local Python runtime')
 
 
-def check_zip(path, app_name, manifest):
-    with zipfile.ZipFile(path) as archive:
-        if bad := archive.testzip():
-            raise ValueError(f'Corrupt ZIP member: {bad}')
-        stamp_path = f'{app_name}/Contents/Resources/install-stamp.json'
-        validate_stamp(json.loads(archive.read(stamp_path)), manifest)
-        prefix = f'{app_name}/Contents/Resources/agent-payload'
-        if any(name == prefix or name.startswith(prefix + '/') for name in archive.namelist()):
-            raise ValueError('ZIP includes a local agent payload')
+def check_light_app(app, manifest):
+    resources = Path(app) / 'Contents/Resources'
+    validate_stamp(read_json(resources / 'install-stamp.json'), manifest)
+    if (resources / 'agent-payload').exists():
+        raise ValueError('Light app includes a local agent payload')
 
 
 def package(manifest, source, output):
@@ -42,10 +36,7 @@ def package(manifest, source, output):
         raise ValueError(f'Expected exactly one top-level ARM64 app, found {apps}')
     app = apps[0]
     resources = app / 'Contents/Resources'
-    stamp = read_json(resources / 'install-stamp.json')
-    validate_stamp(stamp, manifest)
-    if (resources / 'agent-payload').exists():
-        raise ValueError('Light app includes an agent payload')
+    check_light_app(app, manifest)
     with (app / 'Contents/Info.plist').open('rb') as stream:
         plist = plistlib.load(stream)
     identity = verify_identity(app, plist)
@@ -66,27 +57,23 @@ def package(manifest, source, output):
     license_inventory = read_json(resources / 'licenses/npm-inventory.json')
     sign_app(app, policy / 'entitlements.mac.plist', policy / 'entitlements.mac.inherit.plist')
     smoke_launch(app)
-    dmg_path, zip_path = archive_app(app, release, manifest['tag'][1:])
-    verify_archive_signatures(dmg_path, zip_path, app.name)
+    version = manifest['tag'][1:]
+    dmg_path = create_dmg(app, release, version)
+    subprocess.run(['hdiutil', 'verify', str(dmg_path)], check=True)
+    with mounted_app(dmg_path, app.name) as installed:
+        verify_signature(installed)
+        verify_notices(installed / 'Contents/Resources')
+        check_light_app(installed, manifest)
     output = Path(output).resolve()
     if output.exists():
         raise ValueError('Use a fresh release output directory')
     output.mkdir()
-    version = manifest['tag'][1:]
-    for extension in ('dmg', 'zip'):
-        path = release / f'HermesLight-{version}-mac-arm64.{extension}'
-        if not path.is_file() or path.stat().st_size == 0:
-            raise ValueError(f'Missing or empty installer: {path}')
-        if extension == 'dmg':
-            subprocess.run(['hdiutil', 'verify', str(path)], check=True)
-        else:
-            check_zip(path, app.name, manifest)
-        shutil.copy2(path, output / path.name)
+    shutil.copy2(dmg_path, output / dmg_path.name)
     verify_signature(app)
     write_json(output / 'validation.json', {
         'architecture': arch, 'application': app.name, 'version': version,
         'runner_macos_version': run(['sw_vers', '-productVersion']),
-        'light_stamp_and_no_agent_payload': True, 'dmg_integrity': True, 'zip_integrity': True,
+        'light_stamp_and_no_agent_payload': True, 'dmg_integrity': True,
         'codesign_exit_code': 0,
         'signature_type': 'ad-hoc', 'archives_signature_verified': True,
         'native_process_smoke_test': True,
@@ -101,7 +88,7 @@ def package(manifest, source, output):
                   'workflow_run_url': f'https://github.com/{os.environ.get("GITHUB_REPOSITORY")}/actions/runs/{os.environ.get("GITHUB_RUN_ID")}',
                   'source_modifications': [],
                   'artifact_processing': ['stage redistribution notices', 'inside-out ad-hoc signing',
-                                          'repack signed app', 'verify archive signatures'],
+                                          'repack signed app', 'verify installer contents'],
                   'app_bundle_id': plist.get('CFBundleIdentifier'),
                   'runner_macos_version': run(['sw_vers', '-productVersion']),
                   'minimum_macos': plist.get('LSMinimumSystemVersion')}
@@ -113,7 +100,7 @@ def package(manifest, source, output):
     (output / 'RELEASE_NOTES.fr.md').write_text(french)
     checksums = ''.join(f'{digest(path)}  {path.name}\n' for path in sorted(output.iterdir()))
     (output / 'SHA256SUMS').write_text(checksums)
-    summary(f'Validated **{manifest["tag"]}** for Mac ARM64. DMG, ZIP and SHA-256 checksums are ready.')
+    summary(f'Validated **{manifest["tag"]}** for Mac ARM64. DMG and SHA-256 checksums are ready.')
 
 
 if __name__ == '__main__':

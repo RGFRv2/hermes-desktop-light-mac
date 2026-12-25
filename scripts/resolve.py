@@ -19,9 +19,9 @@ def resolve(tag, repository, get=api, validation_only=False):
     existing = find_release(repository, release_tag, get)
     if existing and not existing['draft']:
         names = {asset['name'] for asset in existing.get('assets', [])}
-        required = {f'HermesLight-{tag[1:]}-mac-arm64.{extension}' for extension in ('dmg', 'zip')}
-        required |= {'SHA256SUMS', 'build-manifest.json', 'validation.json',
-                     'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'}
+        required = {f'HermesLight-{tag[1:]}-mac-arm64.dmg', 'SHA256SUMS',
+                    'build-manifest.json', 'validation.json',
+                    'RELEASE_NOTES.md', 'RELEASE_NOTES.fr.md'}
         if not required <= names:
             raise ValueError(f'Published release {tag} is incomplete; inspect it rather than overwrite it')
         if not validation_only:
